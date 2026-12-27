@@ -159,7 +159,7 @@ public sealed class LaboratoryScenarioTests
         Assert.True(trajectory.CanReplay);
         Assert.Equal(21, saved.Session.Telemetry.Count);
         Assert.True(saved.Profile.ReferencePoints.Count >= 2);
-        Assert.False(new ReplayCapabilityService().Evaluate(saved.Session, null, null).CanPreviewReplay);
+        Assert.False(new ReplayCapabilityService().Evaluate(saved.Session, null, null).CanPrepareHandoff);
     }
 
     [Theory]
@@ -263,11 +263,11 @@ public sealed class LaboratoryScenarioTests
         Assert.True(vm.HasTrajectory);
         vm.NavigateTrajectoryCommand.Execute(null);
         Assert.True(vm.IsTrajectoryScreen);
-        Assert.True(vm.ReplayCapability!.CanPreviewReplay);
+        Assert.True(vm.ReplayCapability!.CanPrepareHandoff);
         Assert.Equal("synthetic-training-ground-01", vm.ImportedSession!.Replay!.EnvironmentId);
         Assert.NotEmpty(vm.ImportedSession.Replay.Entities);
-        using var mock = new SimulatorReplayMockViewModel(vm.ImportedSession, vm.Profile!, vm.AnalysisResult!);
-        Assert.True(mock.IsAvailable);
+        var handoff = new ReplayHandoffViewModel(vm.ImportedSession);
+        Assert.Equal(vm.ImportedSession.SessionId, handoff.SessionId);
         Assert.Equal(0L, db.Scalar("SELECT COUNT(*) FROM pragma_foreign_key_check"));
     }
 
@@ -299,39 +299,28 @@ public sealed class LaboratoryScenarioTests
     [Theory]
     [InlineData("09_replay_obstacle_course_v1_1.json")]
     [InlineData("10_replay_target_mission_v1_1.json")]
-    public async Task FinalReplayFixturesDriveBothCameraModesMinimapEventsAndEntities(string file)
+    public async Task FinalReplayFixturesRetainHandoffDataAndReal2DReplay(string file)
     {
         using var db = new PersistenceTestDatabase();
         await db.Initialize();
         var saved = await ImportAnalyzeSave(db, file);
         var stored = (await new SessionRepository(db.Connections).LoadAsync(saved.Session.SessionId))!;
-        using var vm = new SimulatorReplayMockViewModel(stored.Session, stored.Profile, stored.Analysis);
-        Assert.True(vm.IsAvailable);
-        Assert.True(vm.IsFpVMode);
-        Assert.True(vm.IsMinimapVisible && vm.IsEventLogVisible);
-        Assert.NotNull(vm.CurrentReplayState!.BatteryVoltageV);
-        Assert.NotNull(vm.CurrentReplayState.CameraTiltDeg);
-        Assert.Equal(21, vm.Minimap.Trajectory.Count);
-        vm.CurrentTimeSec = 5;
-        var entity = Assert.Single(vm.DynamicEntities);
+        var handoff = new ReplayHandoffViewModel(stored.Session);
+        Assert.Equal(stored.Session.SessionId, handoff.SessionId);
+        Assert.Equal("synthetic-training-ground-01", handoff.EnvironmentId);
+        Assert.Equal(21, handoff.TelemetryCount);
+        Assert.Equal(stored.Session.Events.Count, handoff.EventCount);
+        Assert.Equal(1, handoff.EntityCount);
+        var replay = new TrajectoryViewModel(stored.Session, stored.Profile, stored.Analysis);
+        Assert.True(replay.CanReplay);
+        replay.CurrentTimeSec = 5;
+        Assert.NotNull(replay.CurrentState!.BatteryVoltageV);
+        Assert.NotNull(replay.CurrentState.CameraTiltDeg);
+        var entity = new ReplayEntityService(Assert.Single(stored.Session.Replay!.Entities)).GetStateAtTime(5);
         Assert.True(entity.IsActive);
         Assert.Equal(6, entity.Transform!.X, 8);
-        var projected = vm.Minimap.Project(vm.MinimapFrame, 400, 250);
-        Assert.NotNull(projected.Drone);
-        Assert.Single(projected.Entities);
-        Assert.Contains(vm.Events, e => e.HasOccurred);
-        Assert.Contains(vm.Events, e => !e.HasOccurred);
-        vm.SetThirdPersonModeCommand.Execute(null);
-        Assert.True(vm.IsThirdPersonMode);
-        Assert.Equal(5, vm.CurrentTimeSec);
-        vm.SetFpVModeCommand.Execute(null);
-        Assert.True(vm.IsFpVMode);
-        Assert.Equal(5, vm.CurrentTimeSec);
-        vm.CurrentTimeSec = 10;
-        Assert.All(vm.Events, e => Assert.True(e.HasOccurred));
-        Assert.Single(vm.Events, e => e.IsCurrent);
+        Assert.Equal(5, replay.CurrentState.TimeSec);
     }
-
     private static async Task<StoredSession> ImportAnalyzeSave(PersistenceTestDatabase db, string file)
     {
         var import = await new SessionImportService().ImportAsync(DemoPath(file));

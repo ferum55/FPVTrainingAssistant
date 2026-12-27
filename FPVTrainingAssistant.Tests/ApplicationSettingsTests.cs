@@ -21,12 +21,12 @@ public sealed class ApplicationSettingsTests
         Assert.Equal("2",db.Scalar("SELECT value FROM app_metadata WHERE key='schema_version'"));
         Assert.Equal(before,JsonSerializer.Serialize(await db.Sessions.LoadAsync(snapshot.Session.SessionId)));
         Assert.Equal("Migration pilot",Assert.Single(await db.History.ListOperatorsAsync()).Profile.DisplayName);
-        Assert.Equal(3L,db.Scalar("SELECT COUNT(*) FROM app_settings"));
+        Assert.Equal(1L,db.Scalar("SELECT COUNT(*) FROM app_settings"));
         var service=new ApplicationSettingsService(db.Connections);Assert.True((await service.LoadAsync()).IsSuccess);
         Assert.Equal(new ApplicationSettings(),service.Current);
-        await service.SaveAsync(new(2,false,false));await db.Initialize();
+        await service.SaveAsync(new(2));await db.Initialize();
         var recreated=new ApplicationSettingsService(db.Connections);await recreated.LoadAsync();
-        Assert.Equal(new ApplicationSettings(2,false,false),recreated.Current);
+        Assert.Equal(new ApplicationSettings(2),recreated.Current);
         Assert.Equal(0L,db.Scalar("SELECT COUNT(*) FROM pragma_foreign_key_check"));
     }
 
@@ -38,9 +38,9 @@ public sealed class ApplicationSettingsTests
     {
         using var db=new PersistenceTestDatabase();await db.Initialize();
         var service=new ApplicationSettingsService(db.Connections);
-        Assert.True((await service.SaveAsync(new(speed,false,false))).IsSuccess);
+        Assert.True((await service.SaveAsync(new(speed))).IsSuccess);
         var reopened=new ApplicationSettingsService(new DatabaseConnectionFactory(db));await reopened.LoadAsync();
-        Assert.Equal(new ApplicationSettings(speed,false,false),reopened.Current);
+        Assert.Equal(new ApplicationSettings(speed),reopened.Current);
     }
 
     [Theory]
@@ -52,23 +52,40 @@ public sealed class ApplicationSettingsTests
     {
         using var db=new PersistenceTestDatabase();await db.Initialize();
         var service=new ApplicationSettingsService(db.Connections);await service.LoadAsync();
-        Assert.False((await service.SaveAsync(new(speed,false,false))).IsSuccess);
+        Assert.False((await service.SaveAsync(new(speed))).IsSuccess);
         await service.LoadAsync();Assert.Equal(new ApplicationSettings(),service.Current);
     }
 
     [Fact]
-    public async Task NewMockUsesDefaultsWhileRunningMockKeepsItsExistingState()
+    public async Task NewTrajectoryUsesDefaultsWhileRunningTrajectoryKeepsItsExistingState()
     {
         using var db=new PersistenceTestDatabase();await db.Initialize();
         var service=new ApplicationSettingsService(db.Connections);await service.LoadAsync();
         var snapshot=PersistenceTestDatabase.Snapshot();
-        using var current=new SimulatorReplayMockViewModel(snapshot.Session,snapshot.Profile,snapshot.Analysis,service.Current);
+        var current=new TrajectoryViewModel(snapshot.Session,snapshot.Profile,snapshot.Analysis) { PlaybackSpeed=service.Current.DefaultReplaySpeed };
         current.PlayPauseCommand.Execute(null);current.AdvanceBy(1);
-        await service.SaveAsync(new(2,false,false));
+        await service.SaveAsync(new(2));
         Assert.Equal(1,current.PlaybackSpeed);Assert.True(current.IsPlaying);Assert.Equal(1,current.CurrentTimeSec);
-        Assert.True(current.IsMinimapVisible);Assert.True(current.IsEventLogVisible);
-        using var next=new SimulatorReplayMockViewModel(snapshot.Session,snapshot.Profile,snapshot.Analysis,service.Current);
-        Assert.Equal(2,next.PlaybackSpeed);Assert.False(next.IsMinimapVisible);Assert.False(next.IsEventLogVisible);
+        var next=new TrajectoryViewModel(snapshot.Session,snapshot.Profile,snapshot.Analysis) { PlaybackSpeed=service.Current.DefaultReplaySpeed };
+        Assert.Equal(2,next.PlaybackSpeed);
         Assert.False(next.IsPlaying);
+    }
+
+    [Fact]
+    public async Task OldSchemaTwoKeysAreIgnoredWithoutDestroyingHistoryOrPreferences()
+    {
+        using var db=new PersistenceTestDatabase();await db.Initialize();
+        var snapshot=PersistenceTestDatabase.Snapshot();await db.Sessions.SaveAsync(snapshot);
+        var before=JsonSerializer.Serialize(await db.Sessions.LoadAsync(snapshot.Session.SessionId));
+        db.Execute("INSERT INTO app_settings(key,value) VALUES('show_minimap','obsolete-invalid-boolean'),('show_event_log','obsolete-invalid-boolean')");
+        var service=new ApplicationSettingsService(db.Connections);
+        Assert.True((await service.LoadAsync()).IsSuccess);
+        Assert.True((await service.SaveAsync(new(2))).IsSuccess);
+        await db.Initialize();
+        var restarted=new ApplicationSettingsService(db.Connections);
+        Assert.True((await restarted.LoadAsync()).IsSuccess);Assert.Equal(new ApplicationSettings(2),restarted.Current);
+        Assert.Equal("obsolete-invalid-boolean",db.Scalar("SELECT value FROM app_settings WHERE key='show_minimap'"));
+        Assert.Equal(before,JsonSerializer.Serialize(await db.Sessions.LoadAsync(snapshot.Session.SessionId)));
+        Assert.Equal("2",db.Scalar("SELECT value FROM app_metadata WHERE key='schema_version'"));
     }
 }

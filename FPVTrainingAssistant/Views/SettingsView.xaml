@@ -52,8 +52,7 @@
             <Border Style="{StaticResource Card}" Padding="16" Margin="0,0,0,12"><StackPanel IsEnabled="{Binding CanEdit}">
                 <TextBlock Text="Application / Replay" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12" />
                 <WrapPanel><TextBlock Text="Default replay speed" VerticalAlignment="Center" Margin="0,0,14,0" /><ComboBox ItemsSource="{Binding ReplaySpeeds}" SelectedItem="{Binding DefaultReplaySpeed, Mode=TwoWay}" Width="90" AutomationProperties.Name="Default replay speed"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat={}{0}x}" Foreground="{StaticResource TextBrush}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></WrapPanel>
-                <CheckBox Content="Show minimap by default" IsChecked="{Binding ShowMinimapByDefault}" Margin="0,12,0,8" /><CheckBox Content="Show event log by default" IsChecked="{Binding ShowEventLogByDefault}" />
-                <TextBlock Text="Defaults apply to newly opened replay views. Existing playback is kept." Style="{StaticResource MutedText}" Margin="0,12,0,10" />
+                <TextBlock Text="The default speed applies to newly opened 2D trajectory replay views. Existing playback is kept." Style="{StaticResource MutedText}" Margin="0,12,0,10" />
                 <Button Content="Save application settings" Command="{Binding SaveApplicationCommand}" HorizontalAlignment="Left" Style="{StaticResource SmallButton}" />
             </StackPanel></Border>
         </StackPanel>

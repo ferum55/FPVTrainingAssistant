@@ -175,88 +175,34 @@ exists, not a historical migration. Generic default profiles and analysis formul
 are unchanged. Other contract/invalid/unknown-event fixtures are retained.
 No data is claimed to be an export from DroneDiploma.
 
-## Contract 1.1 and external handoff (Stage 5.5A)
+## Contract 1.1 and external handoff
 
-The existing 2D services, angle/position interpolation and route calculations are
-unchanged. Both supported contract versions 1.0 and 1.1 supply the same required
-flight samples. New nullable telemetry and ReplayContext/entity tracks are retained
-and validated, but do not alter 2D paths, route scores or interpolation results.
-The original analytical view does not render dynamic entities or additional
-sensor/camera fields. Stage 5.5B adds a separate simulator-interface mock that uses
-the same replay service/controller, now with extended optional sensors in ReplayState.
+The analytical 2D screen remains the actual replay implemented in the assistant.
+ReplayState/TelemetryReplayService retain optional 1.1 sensors and camera values;
+the neutral replay context/entities are validated and persisted for future use.
+Open 3D Replay now opens a compact Replay handoff confirmation for capable 1.1
+sessions, showing identity/context/counts and truthful future-integration wording.
+It does not render a second replay scene or control playback. Closing handoff does
+not change this screen's time, speed, path or route metrics.
 
-Session result also offers Open 3D Replay, independently of View trajectory. It
-now opens the interactive local mock for a 1.1 session with replay environment
-and at least two drone samples. Source files/executables are not required after
-import. The external handoff implementation is retained for future production wiring.
-Missing preview context is shown in-app and leaves local replay usable.
-No absolute source path is serialized into the session. No 3D renderer, video,
-Unreal library, physics or AI resimulation is added to the assistant.
+Contract 1.0 continues to support this screen; its external-replay action explains
+the Contract 1.1 context requirement. See REPLAY_HANDOFF.md for current behavior
+and REPLAY_INTEGRATION.md for the future executable protocol.
 
-Future production integration in DroneDiploma must implement the documented CLI, neutral
-environment/visual lookup, recorded drone/entity transforms and discrete states,
-FPV with body-relative tilt and horizontal FOV, third-person camera, minimap,
-event log and synchronized timeline. Conceptual position interpolation remains
-linear and angle interpolation follows the same shortest normalized difference;
-normal gameplay AI/physics must not drive recorded replay actors.
-[REPLAY_INTEGRATION.md](REPLAY_INTEGRATION.md) specifies responsibilities, partial
-coverage/default questions and source-unit mapping. These simulator features are
-not implemented or claimed to exist in the current simulator. Stage 5.5B implements
-only the interface mock; see MOCK_SIMULATOR_REPLAY.md for its actual-data workflow,
-entity/minimap rules, event presentation and live verification. The main trajectory
-state is independent of the mock's playback controller.
+## Verification and limits
 
-The new replay_obstacle_course_v1_1.json and replay_target_mission_v1_1.json fixtures
-each add synthetic context, extended telemetry and one moving track to the existing
-21-sample demonstrations. Existing 1.0 fixture files remain unchanged. Stage 5.5A
-verification: 320/320 tests, retaining all 245 Stage 5 cases; build has 0 warnings
-and errors. Existing obstacle/target scores remain 82.67/90.00.
+TrajectoryMap caches frozen static path/route/zone drawing until scene or viewport
+changes. The 30 Hz WPF timer advances only current state; leaving the view pauses
+and detaches it. Replay controls, recent-event binary bounds, route calculations,
+resize projection and heading conventions retain their existing implementations.
 
-## Verification and limitations
+FinalReviewTests exercises 6001 telemetry samples and 600 events through real JSON
+import, persisted profile resolution, analysis, SQLite save/load and 3000 analytical
+2D seeks without replacing static trajectory points. Core replay tests also cover
+6000 samples. These are prototype workloads, not a hardware-independent FPS claim.
 
-Stage 5 builds both targets with 0 warnings/errors; all 245 tests pass, including
-all 203 previous tests unchanged. New checks cover aspect/padding/Y inversion,
-extreme ranges, exact/clamped/interpolated states, shortest angles, null metrics,
-sample steps, elapsed-time playback, event windows, metric identity, scene reset,
-and visual bounds. DispatcherTimer tests do not use fragile wall-clock sleeps.
-
-The real WPF application was operated through its standard picker and desktop
-accessibility controls; rendered screens were visually inspected. Verified:
-obstacle import/result/View trajectory, path/route/zones/marker, Play/Pause,
-seek, steps (0.5 -> 1.0 -> 0.5 s), Restart, all three speeds, end stop, events,
-metrics, and normal/minimum-size resizing. TargetMission replay worked without
-a route. Replacing an obstacle replay at 6.25 s with TargetMission reset time to
-zero and removed the old route geometry.
-
-A separate temporary 6000-sample synthetic session was imported/rendered/replayed
-in the UI; the marker advanced and the process remained responsive. The service
-also has a 6000-sample test. This is a practical check, not a hardware-independent
-FPS guarantee. That temporary file is outside the repository, not a Stage 8 fixture.
-
-Rendering approximates buffers near bends and varying radii. There is no video,
-3D drone/terrain, zoom/pan editor, infinite red polygon, or saved replay state.
-Missing telemetry coverage is not extrapolated. Current playback position stays
-in memory; imported files remain unchanged. Stage 6 now stores sessions, telemetry,
-versioned profiles and result/route snapshots in SQLite. History reconstructs this
-same view without rescoring or the original file. The 1.1 mock also works from saved
-data after a complete restart. See PERSISTENCE_HISTORY.md for verification and
-schema. Stage 7 now edits profile versions and saved replay defaults; existing
-controllers retain their time/speed when defaults change. A newly constructed
-trajectory uses the saved speed. No historical route/score snapshot is recalculated.
-SETTINGS_CONFIGURATION.md records migration, exact-version behavior and 436/436 tests.
-
-## Final review (Stage 9)
-
-Shared dark speed selectors and percentage strings with two decimals and a space
-before % improve presentation. The existing frozen static drawing cache and
-resize invalidation remain unchanged; only current marker/state changes per tick.
-MainWindow normal/minimum/maximized layouts, heading, legend, zones and playback
-were checked again. TargetMission continues to explain absent route geometry.
-The finite red band still represents visual context, not a new scoring boundary.
-
-FinalReviewTests adds a full 6001-sample/600-event JSON/SQLite/replay round trip,
-including 3000 mock seeks without replacing static trajectory points. These
-headless observations are separate from the historical WPF 6000-sample check
-above and are not a frame-rate guarantee. QUALITY_REVIEW.md records measured
-timings, resources and final 465/465 tests. Historical trajectory and stored
-replay defaults also survived the final complete restart.
+Running WPF verification covered both contracts, persisted data, View Trajectory,
+seek/steps/restart, speeds, route zones/metrics and recent events after handoff close.
+There is no video, real 3D drone/world, zoom/pan editor or infinite red drawing.
+Missing telemetry coverage is not extrapolated. Current time stays in memory;
+history stores actual telemetry and evaluation snapshots without rescoring.

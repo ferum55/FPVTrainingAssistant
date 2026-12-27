@@ -43,7 +43,7 @@ public sealed class ConfiguredProfileWorkflowTests
         await vm.ImportFileAsync(ReplayTestFiles.FixturePath("replay_obstacle_course_v1_1.json"));
         Assert.Equal(1,vm.Profile!.Version);Assert.Equal(82.67,vm.AnalysisResult!.FinalScore);
         Assert.Equal(SessionSaveState.Saved,vm.LastSaveResult!.State);
-        await settings.SaveAsync(new(2,false,false));
+        await settings.SaveAsync(new(2));
         var document=ReplayTestFiles.Document();document["profileVersion"]=2;document["sessionId"]="settings-workflow-v2";
         await vm.ImportFileAsync(files.Create(document.ToJsonString()));
         Assert.Equal(2,vm.Profile!.Version);Assert.Equal(78.67,vm.AnalysisResult!.FinalScore);

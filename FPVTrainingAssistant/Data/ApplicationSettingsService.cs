@@ -15,9 +15,9 @@ public sealed class ApplicationSettingsService(DatabaseConnectionFactory connect
         try
         {
             using var c = connections.Open();
-            var values = Query(c, null, "SELECT key,value FROM app_settings", r => new KeyValuePair<string,string>(r.GetString(0),r.GetString(1))).ToDictionary();
+            var values = Query(c, null, "SELECT key,value FROM app_settings WHERE key='default_replay_speed'", r => new KeyValuePair<string,string>(r.GetString(0),r.GetString(1))).ToDictionary();
             var speed = double.Parse(values["default_replay_speed"], CultureInfo.InvariantCulture);
-            var settings = new ApplicationSettings(speed, bool.Parse(values["show_minimap"]), bool.Parse(values["show_event_log"]));
+            var settings = new ApplicationSettings(speed);
             if (speed is not (0.5 or 1 or 2)) throw new InvalidOperationException("Unsupported replay speed in settings.");
             Current = settings;
             return new ApplicationSettingsResult(true, "Application settings loaded.");
@@ -35,9 +35,8 @@ public sealed class ApplicationSettingsService(DatabaseConnectionFactory connect
         try
         {
             using var c = connections.Open(); using var t = c.BeginTransaction();
-            foreach (var pair in new[] { ("default_replay_speed", settings.DefaultReplaySpeed.ToString(CultureInfo.InvariantCulture)),
-                ("show_minimap", settings.ShowMinimapByDefault.ToString()), ("show_event_log", settings.ShowEventLogByDefault.ToString()) })
-                Execute(c,t,"INSERT INTO app_settings(key,value) VALUES($p0,$p1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", pair.Item1,pair.Item2);
+            Execute(c,t,"INSERT INTO app_settings(key,value) VALUES($p0,$p1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                "default_replay_speed", settings.DefaultReplaySpeed.ToString(CultureInfo.InvariantCulture));
             t.Commit(); Current = settings;
             return new ApplicationSettingsResult(true,"Application settings saved.");
         }

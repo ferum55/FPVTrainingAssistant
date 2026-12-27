@@ -126,82 +126,35 @@ form a usable polyline for the analyzer's optional route metrics, even without a
 route scoring criterion. A target profile may omit route points entirely.
 There is no dragging, GIS, terrain editing or 3D route editor.
 
-## Application and replay preferences
+## Application / Replay
 
-ApplicationSettings is a strongly typed immutable snapshot:
+ApplicationSettings is an immutable speed-only record. DefaultReplaySpeed accepts
+0.5x, 1x or 2x; fresh default is 1x. Explicit Save persists the value transactionally.
+MainViewModel initializes newly constructed analytical 2D trajectory controllers
+from the cached setting. Saving does not mutate an already running controller.
 
-- DefaultReplaySpeed: 0.5x, 1x or 2x; fresh default 1x.
-- ShowMinimapByDefault: fresh default true.
-- ShowEventLogByDefault: fresh default true.
+Replay handoff is a metadata/count confirmation, with no playback or additional
+presentation preferences. Its close/activation behavior is independent of 2D replay.
 
-Save application settings is explicit and transactional. ApplicationSettingsService
-validates the speed and retains a valid Current snapshot; failures return friendly
-messages. Unsaved preference fields survive a Settings refresh. Successful saves
-update SQLite and the in-process snapshot; recreation/restart reloads stored values.
+## Database compatibility
 
-MainViewModel applies the speed when constructing a new trajectory. The mock window
-adapter supplies a settings snapshot to each newly created mock ViewModel, including
-panel visibility. Saving defaults does not bind to or mutate existing replay
-controllers, pause them, reset their time or change an already open window's panels.
-Activating an existing mock window preserves its state. Closing/reopening it creates
-a new controller with current defaults. Normal Stage 5 navigation-away pause behavior
-is unchanged.
+Stage 6 used schema 1. The existing non-destructive 1 -> 2 migration creates
+app_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL), seeds the speed default
+only when absent, and preserves all session/profile/operator/replay records.
+Existing schema 2 opens normally. Old unrelated settings keys are ignored, not
+parsed or deleted. Saving changes only default_replay_speed. No new migration or
+schema version is needed; repeated initialization remains idempotent.
 
-## Database schema 1 -> 2
+ApplicationSettingsTests verifies a v1 migration with retained snapshots, preferences
+across recreation, invalid speed rejection, unchanged running trajectory and old
+schema-2 keys with invalid obsolete values. Profile/settings/laboratory tests keep
+new-version, activation, immutable-history and exact v1/v2 resolution coverage.
+See REPLAY_HANDOFF.md and QUALITY_REVIEW.md for current behavior and verification.
 
-Stage 6 used schema_version=1. Stage 7 accepts existing v1 or current v2 and creates
-app_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL), adding three default keys
-only when absent. It updates app_metadata.schema_version to "2" in the same schema
-transaction. No existing database or session table is dropped/recreated; no user
-must delete assistant.db. The database now has sixteen application tables.
+## Scope
 
-Repeated initialization preserves preferences and all profile versions/activation
-flags. Existing operators, sessions, telemetry, results, replay data and history
-remain intact. Other unsupported schema versions are refused without resetting
-the database. The existing short-lived connections, parameterized SQL, foreign
-keys, WAL and worker-thread SQLite operations remain in use. No new NuGet package
-or migration framework is added.
-
-## Verification
-
-`dotnet build FPVTrainingAssistant.sln`: 0 warnings/errors.
-`dotnet test FPVTrainingAssistant.sln`: 436/436 tests, retaining all 395 previous
-cases and adding 41 settings cases. The previous fresh-schema assertion now expects
-2; an explicit v1 migration case verifies older data instead of removing coverage.
-
-New checks cover immutable v1 criteria/routes/results, new/active versions,
-concurrent conflict and transaction rollback, exact v1/v2 resolution and unchanged
-baseline scores, typed parameters/weights, route editing and validation, unsaved
-switch/reset/refresh, preferences/service recreation and new-versus-running replay
-behavior. Temporary databases are isolated from the actual application database.
-
-The real WPF application and existing Stage 6 database were also checked:
-
-| Scenario | Observed result |
-| --- | --- |
-| Migration | Existing schema 1 with six historical sessions upgraded to schema 2; all six retained their IDs, scores, telemetry, events, result records and replay data. Foreign-key check stayed clear. |
-| Obstacle editor | Loaded v1, set collision penalty 40, checkpoint weight 50 and first green radius 2; saved v2 and activated it. After restart v2 stayed active with those values; v1 retained weight 40, default collision penalty 20 and radius 1.5. |
-| Target editor | Changed Other category score to 60 and created target v2; target v1 remained available and active. |
-| Unsaved workflow | Attempted a profile switch with a temporary unsaved name, saw the discard/keep prompt, kept editing and Reset Changes restored the stored name without a DB change. |
-| Replay defaults/restart | Saved 2x with minimap/event-log defaults off, closed the process and reopened it. Historical trajectory opened at 2x; a new historical mock opened at 2x with Show Minimap / Show Event Log actions, confirming both panels initially hidden. |
-| Historical result | The existing target v1 reopened as a saved snapshot at 90.00; trajectory and mock stayed available. A v1 obstacle import still resolved v1 and displayed 82.67 after obstacle v2 activation. |
-| Explicit v2 import | A temporary synthetic session requesting obstacle v2 evaluated to 77.58 under the edited configuration and saved against v2. No permanent Stage 8 fixture was added. |
-
-Read-only inspection after the additional v2 import found schema 2, seven valid
-session/profile/operator joins, 147 telemetry rows, 26 events, 28 criterion results,
-six replay contexts/tracks, 36 entity samples and zero foreign-key violations.
-Both old profile configurations and all six original session scores were retained.
-There are two versions per seeded profile family and one active version per family.
-Temporary picker/inspection/capture files and runtime SQLite data remain outside Git.
-
-## Remaining work
-
-Stages 7–9 are complete: final fixtures and laboratory coverage are in
-DEMO_SCENARIOS.md, and final usability/resource evidence is in QUALITY_REVIEW.md.
-Stage 9 adds friendly criterion/damage labels, required completion-time hints,
-concise validation, two-decimal percentage contributions and shared dark controls;
-internal parameter keys, stored weights and scoring semantics remain unchanged.
-Profile-family creation, adding/removing criterion rules,
-graphical route editing, automatic reanalysis, manual score editing, history deletion,
-external simulator replay, cloud and authentication are not implemented. This editor
-configures the current profiles/rules and creates their new immutable versions.
+Profiles, criteria, weights, named parameters and route table remain implemented.
+The handoff cleanup does not change any scoring formula or historical result.
+Profile-family creation, arbitrary new criterion rules, graphical route editing,
+automatic reanalysis, manual score editing, session deletion/export, external
+simulator replay, cloud and authentication remain outside prototype scope.

@@ -51,9 +51,9 @@ public sealed class PersistenceWorkflowTests
         using var db = new PersistenceTestDatabase(); await db.Initialize();
         var saved = PersistenceTestDatabase.Snapshot(); await db.Sessions.SaveAsync(saved);
         db.Execute("UPDATE evaluation_results SET score=37,explanation='Persisted historical explanation' WHERE criterion_id='CheckpointAccuracy'");
-        var windows = new RecordingMock();
+        var windows = new RecordingHandoff();
         var vm = new MainViewModel(new NoDialog(), new SessionImportService(), new ExerciseProfileProvider(), new ForbiddenAnalyzer(),
-            new MockSimulatorReplayLauncher(windows), db.Sessions, db.History);
+            new ReplayHandoffLauncher(windows), db.Sessions, db.History);
         Assert.True(vm.NavigateHistoryCommand.CanExecute(null));
         await vm.NavigateHistoryCommand.ExecuteAsync(); Assert.True(vm.IsHistoryScreen);
         Assert.Single(vm.HistoryView!.Sessions);
@@ -64,7 +64,7 @@ public sealed class PersistenceWorkflowTests
         Assert.Null(vm.SourceFilePath); Assert.True(vm.HasTrajectory);
         vm.NavigateTrajectoryCommand.Execute(null); Assert.Same(vm.TrajectoryView, vm.CurrentViewModel);
         vm.Open3DReplayCommand.Execute(null); Assert.Equal(1, windows.Calls);
-        Assert.True(vm.ReplayCapability!.CanPreviewReplay); Assert.False(vm.ReplayCapability.CanLaunchExternalSimulator);
+        Assert.True(vm.ReplayCapability!.CanPrepareHandoff); Assert.False(vm.ReplayCapability.CanLaunchExternalSimulator);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class PersistenceWorkflowTests
     { public Task<DatabaseInitializationResult> InitializeAsync() => Task.FromResult(new DatabaseInitializationResult(false, "History storage unavailable.")); }
     private sealed class ForbiddenAnalyzer : ISessionAnalyzer
     { public SessionAnalysisResult Analyze(TrainingSession s, ExerciseProfile p) => throw new InvalidOperationException("History must not analyze."); }
-    private sealed class RecordingMock : IReplayMockWindowService { public int Calls { get; private set; } public void Show(ReplayLaunchRequest request) => Calls++; }
+    private sealed class RecordingHandoff : IReplayHandoffWindowService { public int Calls { get; private set; } public void Show(ReplayLaunchRequest request) => Calls++; }
     private sealed class FailingHistory : IHistoryRepository
     {
         public Task<IReadOnlyList<OperatorHistory>> ListOperatorsAsync() => throw new InvalidOperationException("Private SQL failure");

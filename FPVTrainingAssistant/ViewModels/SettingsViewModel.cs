@@ -19,7 +19,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private ProfileEditorViewModel? _draft;
     private IReadOnlyList<string> _issues=[];
     private string _message="";
-    private bool _busy,_activateAfterSave,_appDirty,_minimap=true,_events=true;
+    private bool _busy,_activateAfterSave,_appDirty;
     private double _speed=1;
 
     public SettingsViewModel(IExerciseProfileRepository profiles,IApplicationSettingsService preferences)
@@ -57,8 +57,6 @@ public sealed class SettingsViewModel : ViewModelBase
     public bool ActivateAfterSave {get=>_activateAfterSave;set=>SetProperty(ref _activateAfterSave,value);}
     public IReadOnlyList<double> ReplaySpeeds {get;}=[0.5,1,2];
     public double DefaultReplaySpeed {get=>_speed;set {if(SetProperty(ref _speed,value)) AppEdited();}}
-    public bool ShowMinimapByDefault {get=>_minimap;set {if(SetProperty(ref _minimap,value)) AppEdited();}}
-    public bool ShowEventLogByDefault {get=>_events;set {if(SetProperty(ref _events,value)) AppEdited();}}
     public bool HasUnsavedApplicationSettings {get=>_appDirty;private set {SetProperty(ref _appDirty,value);SaveApplicationCommand.RaiseCanExecuteChanged();}}
     public AsyncRelayCommand RefreshCommand {get;}
     public AsyncRelayCommand SaveVersionCommand {get;}
@@ -78,8 +76,8 @@ public sealed class SettingsViewModel : ViewModelBase
             {
                 var result=await _preferences.LoadAsync();
                 if(!result.IsSuccess) Message=result.Message;
-                _speed=_preferences.Current.DefaultReplaySpeed;_minimap=_preferences.Current.ShowMinimapByDefault;_events=_preferences.Current.ShowEventLogByDefault;
-                OnPropertyChanged(nameof(DefaultReplaySpeed));OnPropertyChanged(nameof(ShowMinimapByDefault));OnPropertyChanged(nameof(ShowEventLogByDefault));
+                _speed=_preferences.Current.DefaultReplaySpeed;
+                OnPropertyChanged(nameof(DefaultReplaySpeed));
             }
         }
         catch {Message="Settings could not be loaded. Your working copy has been kept.";}
@@ -149,7 +147,7 @@ public sealed class SettingsViewModel : ViewModelBase
         IsBusy=true;
         try
         {
-            var result=await _preferences.SaveAsync(new(DefaultReplaySpeed,ShowMinimapByDefault,ShowEventLogByDefault));
+            var result=await _preferences.SaveAsync(new(DefaultReplaySpeed));
             Message=result.Message;if(result.IsSuccess) HasUnsavedApplicationSettings=false;
         }
         catch {Message="Application settings could not be saved.";}

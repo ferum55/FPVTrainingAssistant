@@ -5,7 +5,7 @@
 The root JSON object represents one TrainingSession, not a simulator-specific
 envelope. Contract 1.0 remains the supported analytical session format. Contract
 1.1 adds optional telemetry and neutral replay context used by the assistant-side
-mock and designed for a future external simulator consumer. The importer accepts
+handoff prototype and designed for a future external simulator consumer. The importer accepts
 exactly 1.0 and 1.1; 2.0 and other versions fail
 with UnsupportedContractVersion. The TrainingSession default remains 1.0, but
 JSON must always supply the version. Existing 1.0 fixtures remain unchanged.
@@ -142,12 +142,12 @@ supplied. Existing required telemetry and percentage rules are unchanged.
 | armed | boolean? | Drone armed state. |
 
 These fields describe recorded state and never add implicit scoring rules.
-The existing 2D screen retains its original presentation. Stage 5.5B extends the
-shared TelemetryReplayService/ReplayState to expose these sensors in the interactive
-simulator-interface mock. Optional numbers interpolate only with both endpoints;
+The existing 2D screen retains its original presentation. Shared
+TelemetryReplayService/ReplayState expose these recorded sensors for reusable
+replay processing and future external consumers. Optional numbers interpolate only with both endpoints;
 camera tilt follows shortest-path angle interpolation. Discrete booleans/flight
 mode hold the earlier sample until the next exact timestamp. These playback rules
-do not change validation or scoring; see MOCK_SIMULATOR_REPLAY.md.
+do not change validation or scoring; see REPLAY_HANDOFF.md and REPLAY_INTEGRATION.md.
 
 ## ReplayContext (optional, added in 1.1)
 

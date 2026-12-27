@@ -10,47 +10,6 @@ namespace FPVTrainingAssistant.Tests;
 public sealed class FinalReviewTests(ITestOutputHelper output)
 {
     [Fact]
-    public void ReplayDoesNotNotifyEventRowsWhenTimeMovesWithinTheSameEventInterval()
-    {
-        using var vm = MockReplayTestData.ViewModel();
-        vm.CurrentTimeSec = 4.1;
-        var changes = 0;
-        foreach (var row in vm.Events) row.PropertyChanged += (_, _) => changes++;
-        vm.CurrentTimeSec = 4.2;
-        Assert.Equal(0, changes);
-        vm.CurrentTimeSec = 6;
-        Assert.True(changes > 0);
-        Assert.Equal(2, vm.Events.Count(e => e.HasOccurred));
-        Assert.Equal(6, Assert.Single(vm.Events, e => e.IsCurrent).TimeSec);
-        changes = 0;
-        vm.CurrentTimeSec = 6.1;
-        Assert.Equal(0, changes);
-    }
-
-    [Fact]
-    public void EventBoundaryOptimizationPreservesSimultaneousEventsAndBackwardSeeks()
-    {
-        using var vm = MockReplayTestData.ViewModel(edit: document =>
-        {
-            var events = document["events"]!.AsArray();
-            events[0]!["timeSec"] = 4;
-            events[1]!["timeSec"] = 4;
-        });
-        vm.CurrentTimeSec = 4;
-        Assert.True(vm.Events[0].HasOccurred);
-        Assert.True(vm.Events[1].HasOccurred);
-        Assert.False(vm.Events[0].IsCurrent);
-        Assert.True(vm.Events[1].IsCurrent);
-        vm.CurrentTimeSec = 10;
-        Assert.All(vm.Events, e => Assert.True(e.HasOccurred));
-        vm.CurrentTimeSec = 4;
-        Assert.True(vm.Events[1].IsCurrent);
-        Assert.All(vm.Events.Skip(2), e => Assert.False(e.HasOccurred || e.IsCurrent));
-        vm.CurrentTimeSec = 0;
-        Assert.DoesNotContain(vm.Events, e => e.HasOccurred || e.IsCurrent);
-    }
-
-    [Fact]
     public async Task LargeSessionImportsPersistsReconstructsAndReplaysWithoutReplacingStaticPoints()
     {
         using var files = new ReplayTestFiles();
@@ -98,16 +57,16 @@ public sealed class FinalReviewTests(ITestOutputHelper output)
         Assert.Equal(600, stored.Session.Events.Count);
         Assert.Equal(analysis.FinalScore, stored.Analysis.FinalScore);
         watch.Restart();
-        using var replay = new SimulatorReplayMockViewModel(stored.Session, stored.Profile, stored.Analysis);
-        var staticPoints = replay.Playback.TrajectoryPoints;
+        var replay = new TrajectoryViewModel(stored.Session, stored.Profile, stored.Analysis);
+        var staticPoints = replay.TrajectoryPoints;
         for (var i = 0; i < 3000; i++) replay.CurrentTimeSec = i * 0.2;
         replay.CurrentTimeSec = 600;
-        Record("Mock construction + 3000 seeks", watch);
-        Assert.Same(staticPoints, replay.Playback.TrajectoryPoints);
-        Assert.All(replay.Events, e => Assert.True(e.HasOccurred));
-        Assert.Single(replay.Events, e => e.IsCurrent);
+        Record("2D trajectory construction + 3000 seeks", watch);
+        Assert.Same(staticPoints, replay.TrajectoryPoints);
+        Assert.Equal(600, replay.CurrentState!.TimeSec);
         replay.CurrentTimeSec = 0;
-        Assert.DoesNotContain(replay.Events, e => e.HasOccurred || e.IsCurrent);
+        Assert.Empty(replay.RecentEvents);
+        Assert.Equal(6001, new ReplayHandoffViewModel(stored.Session).TelemetryCount);
         Assert.Equal(0L, db.Scalar("SELECT COUNT(*) FROM pragma_foreign_key_check"));
     }
 

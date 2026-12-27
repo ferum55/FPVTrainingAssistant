@@ -6,7 +6,7 @@ public sealed record ReplayLaunchRequest(TrainingSession Session, ExerciseProfil
     SessionAnalysisResult Analysis, string? SourceFilePath);
 
 // UI boundary: implementations own window activation and lifetime, never a process.
-public interface IReplayMockWindowService
+public interface IReplayHandoffWindowService
 {
     void Show(ReplayLaunchRequest request);
 }
