@@ -27,7 +27,7 @@ internal sealed class PersistenceTestDatabase : IDisposable, IApplicationDataPat
     }
     public static StoredSession Snapshot(string file = "replay_obstacle_course_v1_1.json", Action<JsonObject>? edit = null)
     {
-        var request = MockReplayTestData.Request(file, edit);
+        var request = ReplayTestData.Request(file, edit);
         return new(request.Session, request.Profile, request.Analysis);
     }
     public void Dispose()

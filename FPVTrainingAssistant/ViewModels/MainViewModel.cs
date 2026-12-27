@@ -40,7 +40,7 @@ public sealed class MainViewModel : ViewModelBase
         _importer = importer;
         _profiles = profiles;
         _analyzer = analyzer;
-        _replayLauncher = replayLauncher ?? new MockSimulatorReplayLauncher();
+        _replayLauncher = replayLauncher ?? new ReplayHandoffLauncher();
         _sessions = sessions;
         _databaseInitializer = databaseInitializer;
         _applicationSettings=applicationSettings;
@@ -285,18 +285,18 @@ public sealed class MainViewModel : ViewModelBase
         try
         {
             RefreshReplayCapability();
-            var available = _replayLauncher.IsMock ? ReplayCapability?.CanPreviewReplay == true : ReplayCapability?.CanLaunchExternalSimulator == true;
+            var available = _replayLauncher.IsHandoffPrototype ? ReplayCapability?.CanPrepareHandoff == true : ReplayCapability?.CanLaunchExternalSimulator == true;
             if (!available)
             {
-                ReplayLaunchMessage = (_replayLauncher.IsMock ? ReplayCapability?.PreviewLimitations : ReplayCapability?.Limitations)?.FirstOrDefault() ?? "3D replay is unavailable.";
+                ReplayLaunchMessage = (_replayLauncher.IsHandoffPrototype ? ReplayCapability?.HandoffLimitations : ReplayCapability?.Limitations)?.FirstOrDefault() ?? "3D replay is unavailable.";
                 return;
             }
-            if (!_replayLauncher.IsMock) TrajectoryView?.Pause();
+            if (!_replayLauncher.IsHandoffPrototype) TrajectoryView?.Pause();
             ReplayLaunchMessage = _replayLauncher.Launch(new ReplayLaunchRequest(ImportedSession!, Profile!, AnalysisResult!, SourceFilePath)).Message;
         }
         catch (Exception)
         {
-            ReplayLaunchMessage = _replayLauncher.IsMock ? "The replay prototype could not be opened. Try again."
+            ReplayLaunchMessage = _replayLauncher.IsHandoffPrototype ? "The replay handoff could not be opened. Try again."
                 : "The simulator could not be started. Check the executable configuration and try again.";
         }
     }

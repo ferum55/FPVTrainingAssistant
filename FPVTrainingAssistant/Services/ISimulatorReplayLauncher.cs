@@ -3,7 +3,7 @@ namespace FPVTrainingAssistant.Services;
 public interface ISimulatorReplayLauncher
 {
     string? SimulatorExecutablePath { get; }
-    bool IsMock => false;
+    bool IsHandoffPrototype => false;
     SimulatorReplayLaunchResult Launch(string? sourceFilePath);
     SimulatorReplayLaunchResult Launch(ReplayLaunchRequest request) => Launch(request.SourceFilePath);
 }

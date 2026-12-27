@@ -71,12 +71,12 @@ public sealed class SettingsViewModelTests
         var repo=new ExerciseProfileRepository(db.Connections);var preferences=new ApplicationSettingsService(db.Connections);
         var vm=new SettingsViewModel(repo,preferences);await vm.RefreshAsync();
         Assert.Equal(1,vm.DefaultReplaySpeed);Assert.False(vm.HasUnsavedApplicationSettings);
-        vm.DefaultReplaySpeed=2;vm.ShowMinimapByDefault=false;vm.ShowEventLogByDefault=false;
+        vm.DefaultReplaySpeed=2;
         Assert.True(vm.HasUnsavedApplicationSettings);
-        await vm.RefreshAsync();Assert.Equal(2,vm.DefaultReplaySpeed);Assert.False(vm.ShowMinimapByDefault);
+        await vm.RefreshAsync();Assert.Equal(2,vm.DefaultReplaySpeed);
         await vm.SaveApplicationCommand.ExecuteAsync();Assert.Equal("Application settings saved.",vm.Message);Assert.False(vm.HasUnsavedApplicationSettings);
         var recreated=new SettingsViewModel(repo,new ApplicationSettingsService(db.Connections));await recreated.RefreshAsync();
-        Assert.Equal(2,recreated.DefaultReplaySpeed);Assert.False(recreated.ShowMinimapByDefault);Assert.False(recreated.ShowEventLogByDefault);
+        Assert.Equal(2,recreated.DefaultReplaySpeed);
     }
 
     [Fact]

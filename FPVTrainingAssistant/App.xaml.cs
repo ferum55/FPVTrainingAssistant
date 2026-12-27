@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 
 namespace FPVTrainingAssistant;
 
@@ -20,7 +20,7 @@ public partial class App : Application
         var preferences=new Data.ApplicationSettingsService(connections);
         var viewModel = new ViewModels.MainViewModel(new Services.FileDialogService(), new Services.SessionImportService(),
             new Services.ExerciseProfileProvider(profileRepository), new Services.SessionAnalyzer(),
-            new Services.MockSimulatorReplayLauncher(new Views.ReplayMockWindowService(preferences)), new Data.SessionRepository(connections),
+            new Services.ReplayHandoffLauncher(new Views.ReplayHandoffWindowService()), new Data.SessionRepository(connections),
             new Data.HistoryRepository(connections), new Data.DatabaseInitializer(connections),profileRepository,preferences);
         MainWindow = new Views.MainWindow { DataContext = viewModel };
         MainWindow.Show();

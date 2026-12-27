@@ -9,6 +9,7 @@ public sealed class ReplayCapabilityService
     public const string MissingConfiguration = "Simulator executable is not configured.";
     public const string MissingSourceFile = "The source replay file is no longer available.";
     public const string MissingExecutable = "The configured simulator executable is no longer available.";
+    public const string RequiresContext = "External replay requires Contract 1.1 replay context. Analysis and 2D trajectory remain available.";
 
     /// <summary>Evaluates a validated session and current local file availability; does not change the session.</summary>
     public ReplayCapability Evaluate(TrainingSession? session, string? sourceFilePath, string? simulatorExecutablePath)
@@ -18,11 +19,11 @@ public sealed class ReplayCapabilityService
         var dynamicEntities = session?.Replay?.Entities?.Any(track => track is not null &&
             SessionValidator.IsValidEntityTrack(track, session.EndedAtUtc >= session.StartedAtUtc ? session.Duration.TotalSeconds : null)) == true;
         var limitations = new List<string>();
-        var previewLimitations = new List<string>();
-        if (session?.ContractVersion != SessionJson.ReplayContractVersion)
-            previewLimitations.Add("3D replay preview requires Contract 1.1 replay context. Analysis and 2D trajectory remain available.");
-        if (!drone) previewLimitations.Add("At least two telemetry samples are required for replay preview.");
-        if (!environment) previewLimitations.Add(MissingEnvironment);
+        var handoffLimitations = new List<string>();
+        if (session?.ContractVersion != SessionJson.ReplayContractVersion || session.Replay is null)
+            handoffLimitations.Add(RequiresContext);
+        if (!drone) handoffLimitations.Add("At least two telemetry samples are required to prepare replay handoff.");
+        if (!environment) handoffLimitations.Add(MissingEnvironment);
         if (!drone) limitations.Add("At least two telemetry samples are required for drone replay.");
         if (!environment) limitations.Add(MissingEnvironment);
         if (!File.Exists(sourceFilePath)) limitations.Add(MissingSourceFile);
@@ -30,8 +31,8 @@ public sealed class ReplayCapabilityService
         else if (!File.Exists(simulatorExecutablePath)) limitations.Add(MissingExecutable);
         return new(drone, environment, dynamicEntities, limitations.Count == 0, limitations.AsReadOnly())
         {
-            CanPreviewReplay = previewLimitations.Count == 0,
-            PreviewLimitations = previewLimitations.AsReadOnly()
+            CanPrepareHandoff = handoffLimitations.Count == 0,
+            HandoffLimitations = handoffLimitations.AsReadOnly()
         };
     }
 }

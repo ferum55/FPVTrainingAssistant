@@ -39,9 +39,9 @@ public sealed class SessionPersistenceTests
         Assert.Equal(3.25, trajectory.CurrentState!.TimeSec);
         if (loaded.Session.ContractVersion == "1.1")
         {
-            using var mock = new SimulatorReplayMockViewModel(loaded.Session, loaded.Profile, loaded.Analysis);
-            Assert.True(mock.IsAvailable); Assert.Single(mock.DynamicEntities);
-            Assert.True(new ReplayCapabilityService().Evaluate(loaded.Session, null, null).CanPreviewReplay);
+            var handoff = new ReplayHandoffViewModel(loaded.Session);
+            Assert.Equal(loaded.Session.SessionId, handoff.SessionId); Assert.Equal(1, handoff.EntityCount);
+            Assert.True(new ReplayCapabilityService().Evaluate(loaded.Session, null, null).CanPrepareHandoff);
             Assert.Equal(6L, db.Scalar("SELECT COUNT(*) FROM replay_entity_samples"));
         }
         else Assert.Null(loaded.Session.Replay);

@@ -7,7 +7,7 @@ public sealed record ReplayCapability(
     bool CanLaunchSimulatorReplay,
     IReadOnlyList<string> Limitations)
 {
-    public bool CanPreviewReplay { get; init; }
+    public bool CanPrepareHandoff { get; init; }
     public bool CanLaunchExternalSimulator => CanLaunchSimulatorReplay;
-    public IReadOnlyList<string> PreviewLimitations { get; init; } = [];
+    public IReadOnlyList<string> HandoffLimitations { get; init; } = [];
 }
